@@ -2,7 +2,7 @@
 
 import React, { useEffect } from "react";
 import { Palette } from "lucide-react";
-import { THEMES } from "@/assets/assets";
+import { THEMES } from "../assets/assets";
 import { useThemeStore } from "@/lib/zustand/themestore";
 
 const ThemeSelector = () => {
@@ -16,7 +16,7 @@ const ThemeSelector = () => {
     setTheme(selectedTheme);
   };
 
-  return (
+  return ( 
     <div className="dropdown dropdown-end">
       <button
         type="button"

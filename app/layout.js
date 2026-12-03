@@ -7,6 +7,7 @@ import {
   SignUpButton,
   UserButton,
 } from "@clerk/nextjs";
+import UserSync from "@/components/UserSync";
 import "./globals.css";
 
 const inter = Inter({
@@ -31,6 +32,7 @@ export default function RootLayout({ children }) {
     >
       <body className={inter.className}>
         <ClerkProvider>
+          <UserSync />
           <Toaster position="bottom-right" />
           {children}
         </ClerkProvider>

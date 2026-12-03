@@ -1,6 +1,17 @@
 import { clerkMiddleware } from '@clerk/nextjs/server';
 
-export default clerkMiddleware();
+export default clerkMiddleware(async (auth, request) => {
+  const pathname = request.nextUrl.pathname;
+  const requiresSignIn =
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/") ||
+    pathname === "/store" ||
+    pathname.startsWith("/store/");
+
+  if (requiresSignIn) {
+    await auth.protect();
+  }
+});
 
 export const config = {
   matcher: [

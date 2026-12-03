@@ -1,4 +1,20 @@
 import { inngest } from "./client";
+import { prisma } from "../lib/db";
+import { syncClerkUser } from "../lib/sync-clerk-user";
+
+function getUserProfile(data) {
+  const primaryEmail =
+    data.email_addresses?.find(
+      (address) => address.id === data.primary_email_address_id,
+    ) ?? data.email_addresses?.[0];
+
+  return {
+    id: data.id,
+    email: primaryEmail?.email_address,
+    name: [data.first_name, data.last_name].filter(Boolean).join(" "),
+    image: data.image_url,
+  };
+}
 
 export const syncUserCreated = inngest.createFunction(
   {
@@ -6,17 +22,7 @@ export const syncUserCreated = inngest.createFunction(
     triggers: [{ event: "clerk/user.created" }],
   },
   async ({ event }) => {
-    console.log("Syncing user created event:", event);
-    const { data } = event;
-    console.log("User data:", data);
-    await prisma.user.create({
-      data: {
-        id: data.id,
-        email: data.email_addresses[0].email_address,
-        name: data.first_name + " " + data.last_name,
-        image: data.image_url,
-      },
-    });
+    await syncClerkUser(getUserProfile(event.data));
   },
 );
 
@@ -26,16 +32,7 @@ export const syncUserUpdated = inngest.createFunction(
     triggers: [{ event: "clerk/user.updated" }],
   },
   async ({ event }) => {
-    const { data } = event;
-    console.log("User data:", data);
-    await prisma.user.updated({
-      where: { id: data.id },
-      data: {
-        email: data.email_addresses[0].email_address,
-        name: data.first_name + " " + data.last_name,
-        image: data.image_url,
-      },
-    });
+    await syncClerkUser(getUserProfile(event.data));
   },
 );
 export const syncUserDeleted = inngest.createFunction(
@@ -45,8 +42,7 @@ export const syncUserDeleted = inngest.createFunction(
   },
   async ({ event }) => {
     const { data } = event;
-    console.log("User data:", data);
-    await prisma.user.delete({
+    await prisma.user.deleteMany({
       where: { id: data.id },
     });
   },

@@ -1,6 +1,7 @@
 "use client";
-
-import { useeffect, useState } from "react";
+import { SignIn, useAuth, useUser } from "@clerk/nextjs";
+import axios from "axios";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import toast from "react-hot-toast";
@@ -14,8 +15,11 @@ import {
 } from "lucide-react";
 import Loading from "@/components/Loading";
 import Title from "@/components/Title";
+import { upload } from "@imagekit/next";
 
-const page = () => {
+const CreateStore = () => {
+  const { user } = useUser();
+  const { isLoaded, getToken } = useAuth();
   const router = useRouter();
   const [state, setState] = useState({
     status: "",
@@ -32,12 +36,87 @@ const page = () => {
     address: "",
     logo: null,
   });
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+
+  const fetchStatus = async () => {
+    try {
+      const token = await getToken();
+      const { data } = await axios.get("/api/stores/create", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      const msgs = {
+        pending: "Your store is under review. Please wait for admin approval.",
+        approved:
+          "Your store is live! Redirecting you to your store dashboard.",
+        rejected: "Your request has been rejected. Please try again.",
+      };
+
+      setState({
+        status: data.status,
+        message: msgs[data.status],
+        loading: false,
+      });
+      if (data.status === "approved") {
+        setTimeout(() => {
+          router.push(`/store`);
+        }, 3000);
+      } else {
+        setState((s) => ({ ...s, loading: false }));
+      }
+    } catch {
+      setState((s) => ({ ...s, loading: false }));
+    }
   };
-  // if (state.loading) {
-  //   return <Loading />;
-  // }
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (!form.logo) return toast.error("Please upload a logo");
+    setState((s) => ({ ...s, uploading: true }));
+    try {
+      const token = await getToken();
+      const auth = await axios.get("/api/upload-auth", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const res = await upload({
+        file: form.logo,
+        fileName: `logo-${form.username}`,
+        ...auth.data,
+        folder: "/stores",
+      });
+      await axios.post(
+        "/api/stores/create",
+        { ...form, logo: res.url },
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      toast.success("Submitted! Please wait for admin approval.");
+      setState({
+        status: "pending",
+        message: "Your store is under review. Please wait for admin approval.",
+        loading: false,
+      });
+    } catch (error) {
+      toast.error(error.response?.data.error || "Failed");
+    } finally {
+      setState((s) => ({ ...s, uploading: false }));
+    }
+  };
+
+  useEffect(() => {
+    if (isLoaded && user) fetchStatus();
+  }, [isLoaded, user]);
+
+  if (isLoaded && !user) {
+    return (
+      <div className="min-h-[93vh] flexCenter">
+        <SignIn fallbackRedirectUrl="/store" routing="hash" />
+      </div>
+    );
+  }
+
+  if (state.loading) {
+    return <Loading />;
+  }
+
   return (
     <div className="mb-16 mt-2">
       {!state.status ? (
@@ -45,9 +124,9 @@ const page = () => {
           <Title
             headingStart="Start Your"
             headingEnd="Business"
-            subtext="john as a seller and reach more customer."
+            subtext="Join Loomio as a seller and reach more customers."
           />
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-10 mt-3">
+          <div className="grid md:grid-cols-3 gap-10">
             <label className="relative aspect-square rounded-4xl bg-base-200 border-2 border-dashed border-base-300 flexCenter cursor-pointer overflow-hidden group">
               {form.logo ? (
                 <Image
@@ -70,7 +149,7 @@ const page = () => {
               />
             </label>
 
-            <div className="grid grid-cols-1 gap-4">
+            <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
               {["username", "name", "email", "contact"].map((f) => (
                 <input
                   key={f}
@@ -142,4 +221,4 @@ const page = () => {
   );
 };
 
-export default page;
+export default CreateStore;

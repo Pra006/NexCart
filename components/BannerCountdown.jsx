@@ -2,12 +2,16 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ASSETS } from "../assets/assets"
 
-const BannerCountdown = () => {
-  const targetRef = useRef(Date.now() + 15 * 24 * 60 * 60 * 1000);
+const COUNTDOWN_DURATION = 15 * 24 * 60 * 60 * 1000;
 
-  const [timeLeft, setTimeLeft] = useState(targetRef.current - Date.now());
+const BannerCountdown = () => {
+  const targetRef = useRef(null);
+
+  const [timeLeft, setTimeLeft] = useState(COUNTDOWN_DURATION);
 
   useEffect(() => {
+    targetRef.current = Date.now() + COUNTDOWN_DURATION;
+
     const interval = setInterval(() => {
       const diff = targetRef.current - Date.now();
 

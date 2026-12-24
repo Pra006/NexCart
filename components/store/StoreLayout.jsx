@@ -1,4 +1,6 @@
 "use client";
+import { useAuth, UserButton, useUser } from "@clerk/nextjs";
+import axios from "axios";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -29,20 +31,44 @@ const sidebarLinks = [
 ];
 
 const StoreLayout = ({ children }) => {
+  const { user } = useUser();
+  const { getToken } = useAuth();
   const pathname = usePathname();
   const router = useRouter();
   const [isSeller, setIsSeller] = useState(false);
   const [storeInfo, setStoreInfo] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const fetchIsSeller = async () => {
-    setIsSeller(true);
-    setStoreInfo(STORE_DATA);
-    setLoading(false);
-  };
   useEffect(() => {
+    if (!user) return;
+
+    let active = true;
+    const fetchIsSeller = async () => {
+      try {
+        const token = await getToken();
+        const { data } = await axios.get("/api/is-seller", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!active) return;
+        setIsSeller(data.isSeller);
+        setStoreInfo(data.store);
+      } catch (err) {
+        if (!active) return;
+        if (err.response?.status === 401 || err.response?.status === 403) {
+          setIsSeller(false);
+        } else {
+          console.error("Error fetching seller status:", err);
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
     fetchIsSeller();
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [user, getToken]);
 
   if (loading) {
     return <Loading />;
